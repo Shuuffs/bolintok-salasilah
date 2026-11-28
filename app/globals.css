@@ -28,7 +28,7 @@
   --teal-300: #5fcfc0;     /* blue-green midpoint, fills the hue gap for gen 7 */
   --coral-300: #eba3b8;    /* mauve pushed toward pink for errors */
 
-  /* generation colors (tree dots + legend), index 1..7 */
+  /* generation colors (tree person cards + legend), index 1..7 */
   --gen-1: var(--gold-400);
   --gen-2: var(--blue-300);
   --gen-3: var(--green-400);
@@ -36,6 +36,24 @@
   --gen-5: var(--cream-100);
   --gen-6: var(--coral-300);
   --gen-7: var(--teal-300);
+
+  /* Tree person cards: --gen-N fill at --node-card-opacity over --bg.
+     0.78 (not the prototype's 0.68) is the lowest opacity where one ink per card passes 4.5:1.
+     Card text (--gen-N-on) vs the composited card color:
+       ink: gen1 8.9, gen2 5.3, gen3 5.0, gen5 11.6, gen6 6.1, gen7 6.5; white on gen4 4.8
+       (mauve is mid-luminance: ink only reaches 4.0 there).
+     Badge number (--gen-N-badge) on the white badge: each generation's own hue darkened
+     toward --forest-ink until >=4.6:1 (raw --gen-N on white is 1.0-3.3, unreadable). */
+  --node-card-opacity: 0.78;
+  --node-card-stroke: rgba(255, 255, 255, 0.45); /* 4.5:1 edge vs --bg */
+  --node-badge: var(--cream-100);
+  --gen-1-on: var(--forest-ink);  --gen-1-badge: #787716;
+  --gen-2-on: var(--forest-ink);  --gen-2-badge: #6373a8;
+  --gen-3-on: var(--forest-ink);  --gen-3-badge: #408337;
+  --gen-4-on: var(--cream-100);   --gen-4-badge: #836c88;
+  --gen-5-on: var(--forest-ink);  --gen-5-badge: #73747e;
+  --gen-6-on: var(--forest-ink);  --gen-6-badge: #93687b;
+  --gen-7-on: var(--forest-ink);  --gen-7-badge: #3d7f7d;
 
   /* semantic tokens */
   --bg: var(--forest-950);
@@ -150,14 +168,26 @@ input::placeholder { color: var(--muted); }
 .tree-legend ul { list-style: none; margin: 0; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
 .tree-legend li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-.tree-legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.tree-legend .swatch { width: 14px; height: 10px; border-radius: 3px; display: inline-block; flex: 0 0 auto;
+  opacity: var(--node-card-opacity); box-shadow: inset 0 0 0 1px var(--node-card-stroke); }
+.tree-legend .legend-note { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--text-spouse); max-width: 200px; }
+.tree-legend .badge-sample { width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto; display: inline-flex;
+  align-items: center; justify-content: center; background: var(--node-badge); color: var(--gen-2-badge);
+  font-size: 9px; font-weight: 800; }
 .tree-hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); pointer-events: none; }
+/* person cards (geometry in CARD, components/TreeView.js; sizes here are in card units) */
 .node { cursor: pointer; }
-.node text.name { fill: var(--text); font-size: 14px; }
-.node text.spouse { fill: var(--text-spouse); font-size: 12px; }
-.node text.count { fill: var(--muted); font-size: 11px; }
-.node.hl text.name { fill: var(--highlight); font-weight: 700; }
-.node circle.collapsed { stroke: var(--text); }
+.node rect.card { fill-opacity: var(--node-card-opacity); stroke: var(--node-card-stroke); stroke-width: 1.3px; }
+.node text { text-anchor: middle; pointer-events: none; }
+.node text.name { font-size: 13px; font-weight: 700; }
+.node text.spouse { font-size: 11px; font-weight: 600; }
+.node circle.badge { fill: var(--node-badge); }
+.node circle.avatar-ring { fill: none; stroke: var(--node-badge); stroke-width: 2px; }
+.node text.badge-num { font-size: 11px; font-weight: 800; }
+.node g.count rect { fill: var(--surface-2); stroke: var(--node-card-stroke); }
+.node g.count text { fill: var(--text); font-size: 11px; font-weight: 700; }
+.node.collapsed rect.card { stroke: var(--text); }
+.node.hl rect.card { stroke: var(--highlight); stroke-width: 3px; }
 .link { fill: none; stroke: var(--border-strong); stroke-width: 1.5px; }
 .link.hl { stroke: var(--highlight); stroke-width: 2.5px; }
 

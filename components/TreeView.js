@@ -3,10 +3,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { ChevronsUpDown, ChevronsDownUp, RotateCcw, LocateFixed, List, X, Menu } from 'lucide-react';
 
-// Generation-colored dots (index = generation). Colors live in globals.css as --gen-1..--gen-7.
-const GEN_COLORS = [1, 2, 3, 4, 5, 6, 7].map((n) => `var(--gen-${n})`);
+// Generation-colored cards (index = generation). Colors live in globals.css as --gen-1..--gen-7,
+// with --gen-N-on (text on the card) and --gen-N-badge (birth-order number on the white badge).
+const GEN_COUNT = 7;
+const GEN_COLORS = d3.range(1, GEN_COUNT + 1).map((n) => `var(--gen-${n})`);
+const genIdx = (g) => Math.min(g, GEN_COUNT - 1) + 1;
+const genOn = (g) => `var(--gen-${genIdx(g)}-on)`;
+const genBadge = (g) => `var(--gen-${genIdx(g)}-badge)`;
 
-// Real photos shown instead of the dot. Keys are matched against the start of the
+// Real photos shown in the badge instead of the birth-order number. Keys are matched against the start of the
 // (uppercased, whitespace-collapsed) stored name, so trailing dates/parentheses are ignored.
 const PHOTOS = {
   'MELANIA KUPUK': '/photos/kupuk.png',
@@ -20,11 +25,9 @@ const photoFor = (name) => {
   const key = Object.keys(PHOTOS).find((k) => n === k || n.startsWith(k + ' ') || n.startsWith(k + '('));
   return key ? PHOTOS[key] : null;
 };
-const AVATAR_R = 16; // 32px avatar
-
-// Single source of truth for generation color (used by nodes AND the legend).
+// Single source of truth for generation color (used by cards AND the legend).
 // Generation 6+ (Gen 7+) shares the last color.
-const genColor = (g) => GEN_COLORS[Math.min(g, GEN_COLORS.length - 1)];
+const genColor = (g) => GEN_COLORS[genIdx(g) - 1];
 const genLabel = (g) => (g === 0 ? 'Gen 1 (root)' : g >= GEN_COLORS.length - 1 ? `Gen ${GEN_COLORS.length}+` : `Gen ${g + 1}`);
 
 // One motion system for every tree animation (expand/collapse, zoom/pan, first load).
@@ -39,16 +42,91 @@ const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const motionDuration = () => (prefersReducedMotion() ? 0 : MOTION.duration);
 
-const SCALE_MIN = 0.2;
-const SCALE_MAX = 3;
-// The one "correct" view: root anchored near the left edge, vertically centered, slightly zoomed out.
-// Used for the first paint, "Reset view" and "Center" (never computed anywhere else).
-const DEFAULT_VIEW = { x: 30, k: 0.9 };
-const DX = 46;   // vertical spacing between rows
-const DY = 250;  // horizontal spacing between generations
+// ---- Person card geometry (desktop units). Everything inside a card is drawn in these units and
+// scaled as one group on mobile, so font sizes (globals.css .node rules), char limits and
+// positions always stay in proportion. Node origin = top-center of the card.
+const CARD = {
+  w: 172, h: 92, rx: 12,
+  badgeCy: 16, badgeR: 11,  // birth-order badge, top-center
+  photoR: 13,               // photo badge (slightly larger, same center)
+  textTop: 31,              // text block area: below the badge ...
+  textBottom: 87,           // ... to 5px above the bottom edge (3 name lines + spouse = 55.5)
+  padX: 8,                  // min horizontal inset for any text
+  nameLH: 13.5, nameAscent: 10.5,  // 13px bold name (see .node text.name)
+  spouseGap: 3, spouseLH: 12, spouseAscent: 9, // 11px spouse line
+};
+const NAME_MAX_CHARS = 17, NAME_MAX_LINES = 3, SPOUSE_MAX_CHARS = 20;
+const GAP_X = 46, GAP_Y = 86; // sibling gap / generation gap (desktop)
+// Mobile follows the same breakpoint as the toolbar/legend (globals.css max-width: 799px).
+const MOBILE_QUERY = '(max-width: 799px)';
+const MOBILE_SCALE = 0.84;
+const cardScale = () =>
+  (typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches ? MOBILE_SCALE : 1);
 
-const linkGen = d3.linkHorizontal().x((d) => d.y).y((d) => d.x);
-const linkPath = (s, t) => linkGen({ source: s, target: t });
+const SCALE_MIN = 0.2; // zoom-out floor while the tree fits; lower only when needed to see all of it
+const SCALE_MAX = 3;
+const SCALE_FLOOR = 0.08; // absolute zoom-out limit (cards ~14px wide: structure still readable)
+// The one "correct" view: root card centered horizontally just under the toolbar, slightly zoomed out.
+// Used for the first paint, "Reset view" and "Center" (never computed anywhere else).
+const DEFAULT_VIEW = { gap: 12, k: 0.9 }; // root card top sits `gap` px below the toolbar
+// Screen-space margins the tree may not be panned past (hint line at the bottom; the top margin is
+// the measured toolbar height, which wraps differently per width), plus a small world-space
+// breathing room around the outermost cards.
+const INSET = { top: 64, right: 8, bottom: 28, left: 8 }; // top = fallback before measuring
+const BOUNDS_PAD = 16;
+
+function truncate(s, maxChars) {
+  if (!s) return '';
+  return s.length > maxChars ? s.slice(0, maxChars - 1) + '…' : s;
+}
+// Greedy word wrap into at most maxLines lines of maxChars; overflow ends in "…".
+// Single words longer than a line are truncated too, so no line can exceed maxChars.
+function wrapLines(raw, maxChars, maxLines) {
+  const text = (raw || '').replace(/\s+/g, ' ').trim();
+  const words = text.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? cur + ' ' + w : w;
+    if (next.length > maxChars && cur) {
+      lines.push(cur); cur = w;
+      if (lines.length === maxLines - 1) break;
+    } else { cur = next; }
+  }
+  if (cur) lines.push(cur);
+  const out = lines.slice(0, maxLines).map((l) => truncate(l, maxChars));
+  const last = out[out.length - 1] || '';
+  if (out.join(' ').length < text.length && !last.endsWith('…')) {
+    // always mark the cut, even when the last kept line is short
+    out[out.length - 1] = last.slice(0, maxChars - 1) + '…';
+  }
+  return out;
+}
+
+// Right-angle connector: out of the bottom edge of the parent card into the top edge of the child.
+const elbow = (s, t, cardH) => {
+  const sx = s.x, sy = s.y + cardH;
+  const tx = t.x, ty = t.y;
+  const midY = sy + (ty - sy) * 0.5;
+  return `M${sx},${sy} V${midY} H${tx} V${ty}`;
+};
+
+// Clamp a transform so the content box never leaves the (inset) viewport: if the tree is larger
+// than the viewport, the viewport stays inside the tree; if smaller, the tree stays fully on screen.
+// Unlike d3's default, a small tree is not force-centered, so the default view never jumps.
+function constrainTo(t, [[x0, y0], [x1, y1]], w, h, [kMin, kMax], top = INSET.top) {
+  const k = Math.max(kMin, Math.min(kMax, t.k));
+  const axis = (tr, c0, c1, v0, v1) => {
+    const a = v0 - c0 * k, b = v1 - c1 * k;
+    return Math.max(Math.min(a, b), Math.min(Math.max(a, b), tr));
+  };
+  return d3.zoomIdentity
+    .translate(
+      axis(t.x, x0, x1, INSET.left, w - INSET.right),
+      axis(t.y, y0, y1, top, h - INSET.bottom),
+    )
+    .scale(k);
+}
 
 export default function TreeView({ people }) {
   const svgRef = useRef(null);
@@ -88,6 +166,10 @@ export default function TreeView({ people }) {
       else if (!p.parent_id) top = p;
     }
     if (!top) return null;
+    // Birth order among siblings (1 = eldest), fixed once from the full children array so it never
+    // depends on which subset is currently expanded.
+    top.birthOrder = 1;
+    for (const p of byId.values()) p.children.forEach((c, i) => { c.birthOrder = i + 1; });
     const h = d3.hierarchy(top, (d) => d.children);
     h.each((n) => {
       if (n.depth >= 1 && n.children) { n._children = n.children; n.children = null; }
@@ -95,29 +177,74 @@ export default function TreeView({ people }) {
     return h;
   }, [people]);
 
-  const layout = useMemo(() => d3.tree().nodeSize([DX, DY]), []);
+  // Card scale + spacing, chosen once per mount by breakpoint (desktop 1, mobile MOBILE_SCALE).
+  const S = useMemo(cardScale, []);
+  const cardW = CARD.w * S, cardH = CARD.h * S;
+  // Top-down: d.x = horizontal spread among siblings, d.y = depth (generation, growing downward).
+  const layout = useMemo(() => d3.tree().nodeSize([(CARD.w + GAP_X) * S, (CARD.h + GAP_Y) * S]), [S]);
 
   // Default transform lives in a ref: computed once on mount (and refreshed if the viewport resizes).
   const defaultTransformRef = useRef(null);
+  // Top pan margin = bottom of the floating toolbar (2 rows on narrow desktop, 1 row on mobile).
+  const topInset = () => {
+    const tb = toolbarRef.current, svg = svgRef.current;
+    if (!tb || !svg) return INSET.top;
+    return Math.round(tb.getBoundingClientRect().bottom - svg.getBoundingClientRect().top) + 8;
+  };
   const computeDefaultTransform = () =>
-    d3.zoomIdentity.translate(DEFAULT_VIEW.x, svgRef.current.clientHeight / 2).scale(DEFAULT_VIEW.k);
+    d3.zoomIdentity.translate(svgRef.current.clientWidth / 2, topInset() + DEFAULT_VIEW.gap).scale(DEFAULT_VIEW.k);
 
+  // Every programmatic move goes through the same bounds as user panning.
+  const clampView = (t) => {
+    const z = zoomRef.current;
+    const { clientWidth: w, clientHeight: h } = svgRef.current;
+    return constrainTo(t, z.translateExtent(), w, h, z.scaleExtent(), topInset());
+  };
   const animateTo = (t) =>
     d3.select(svgRef.current).transition().duration(motionDuration()).ease(MOTION.ease)
-      .call(zoomRef.current.transform, t);
+      .call(zoomRef.current.transform, clampView(t));
+
+  // Pan/zoom bounds from the actual rendered extent of the visible cards.
+  const applyBoundsRef = useRef(null);
+  applyBoundsRef.current = () => {
+    const z = zoomRef.current;
+    if (!z || !root || root.x === undefined) return;
+    const nodes = root.descendants();
+    const ext = [
+      [d3.min(nodes, (n) => n.x) - cardW / 2 - BOUNDS_PAD, d3.min(nodes, (n) => n.y) - BOUNDS_PAD],
+      [d3.max(nodes, (n) => n.x) + cardW / 2 + BOUNDS_PAD, d3.max(nodes, (n) => n.y) + cardH + BOUNDS_PAD],
+    ];
+    const { clientWidth: w, clientHeight: h } = svgRef.current;
+    const fitK = Math.min(
+      (w - INSET.left - INSET.right) / (ext[1][0] - ext[0][0]),
+      (h - topInset() - INSET.bottom) / (ext[1][1] - ext[0][1]),
+    );
+    // Zoom out far enough to see the whole (visible) tree, but never below that, and never below
+    // SCALE_FLOOR: fully expanded the tree is ~40x wider than tall, and fitting all of it would be
+    // an unreadable strip with mostly empty screen above and below.
+    z.translateExtent(ext).scaleExtent([Math.max(SCALE_FLOOR, Math.min(fitK, SCALE_MIN)), SCALE_MAX]);
+    // Collapsing can leave the current view over now-empty space: glide back inside the bounds.
+    const svg = svgRef.current;
+    const cur = d3.zoomTransform(svg);
+    const ok = clampView(cur);
+    if (Math.abs(ok.x - cur.x) > 0.5 || Math.abs(ok.y - cur.y) > 0.5 || Math.abs(ok.k - cur.k) > 1e-3) animateTo(ok);
+  };
 
   // Zoom/pan setup. useLayoutEffect runs before the browser paints, so the default transform is
   // applied once, before the first frame (no visible jump); the grow-in draw effect runs after it.
   useLayoutEffect(() => {
     const svg = d3.select(svgRef.current);
-    const zoom = d3.zoom().scaleExtent([SCALE_MIN, SCALE_MAX]).on('zoom', (e) => {
-      d3.select(gRef.current).attr('transform', e.transform);
-    });
+    const zoom = d3.zoom().scaleExtent([SCALE_MIN, SCALE_MAX])
+      .constrain((t, _extent, translateExtent) =>
+        constrainTo(t, translateExtent, svgRef.current.clientWidth, svgRef.current.clientHeight, zoom.scaleExtent(), topInset()))
+      .on('zoom', (e) => {
+        d3.select(gRef.current).attr('transform', e.transform);
+      });
     zoomRef.current = zoom;
     defaultTransformRef.current = computeDefaultTransform();
     svg.call(zoom).on('dblclick.zoom', null);
     svg.call(zoom.transform, defaultTransformRef.current);
-    const onResize = () => { defaultTransformRef.current = computeDefaultTransform(); };
+    const onResize = () => { defaultTransformRef.current = computeDefaultTransform(); applyBoundsRef.current(); };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -166,21 +293,25 @@ export default function TreeView({ people }) {
 
     // ----- links -----
     const lsel = g.select('g.links').selectAll('path.link').data(links, (d) => d.target.data.id);
+    const linkPath = (s, t) => elbow(s, t, cardH);
     lsel.exit().transition().duration(D).ease(E).attr('opacity', 0)
       .attr('d', (d) => { const a = target(d.target); return linkPath(a, a); }).remove();
     const lenter = lsel.enter().append('path').attr('opacity', 0)
       .attr('d', (d) => { const o = origin(d.target); return linkPath(o, o); });
-    lenter.merge(lsel)
-      .attr('class', (d) => 'link' + (hl.has(d.target.data.id) && hl.has(d.source.data.id) ? ' hl' : ''))
-      .transition().duration(D).ease(E).delay((d) => delay(d.target))
+    const lmerge = lenter.merge(lsel)
+      .attr('class', (d) => 'link' + (hl.has(d.target.data.id) && hl.has(d.source.data.id) ? ' hl' : ''));
+    // Elbows from one parent share their top segment: draw the highlighted path above its siblings.
+    lmerge.filter('.hl').raise();
+    lmerge.transition().duration(D).ease(E).delay((d) => delay(d.target))
       .attr('opacity', 1).attr('d', (d) => linkPath(d.source, d.target));
 
     // ----- nodes -----
     const nsel = g.select('g.nodes').selectAll('g.node').data(nodes, (d) => d.data.id);
     nsel.exit().transition().duration(D).ease(E).attr('opacity', 0)
-      .attr('transform', (d) => { const a = target(d); return `translate(${a.y},${a.x})`; }).remove();
-    const nenter = nsel.enter().append('g').attr('opacity', 0)
-      .attr('transform', (d) => { const o = origin(d); return `translate(${o.y},${o.x})`; })
+      .attr('transform', (d) => { const a = target(d); return `translate(${a.x},${a.y})`; }).remove();
+    // class set on enter (not only on merge) so card text is styled before renderCard measures it
+    const nenter = nsel.enter().append('g').attr('class', 'node').attr('opacity', 0)
+      .attr('transform', (d) => { const o = origin(d); return `translate(${o.x},${o.y})`; })
       .on('click', (e, d) => {
         e.stopPropagation(); // a node click only toggles; never reaches svg/zoom handlers
         if (!(d.children || d._children)) return;
@@ -188,47 +319,22 @@ export default function TreeView({ people }) {
         else { d.children = d._children; d._children = null; }
         drawRef.current();
       });
-    // large invisible tap target
-    nenter.append('rect').attr('x', -14).attr('y', -DX / 2).attr('width', DY - 20).attr('height', DX).attr('fill', 'transparent');
-    nenter.append('image').attr('class', 'avatar').attr('x', -AVATAR_R).attr('y', -AVATAR_R)
-      .attr('width', AVATAR_R * 2).attr('height', AVATAR_R * 2)
-      .attr('preserveAspectRatio', 'xMidYMid slice').attr('clip-path', 'url(#avatar-clip)');
-    nenter.append('circle');
-    nenter.append('text').attr('class', 'name');
-    nenter.append('text').attr('class', 'spouse');
-    nenter.append('text').attr('class', 'count').attr('y', 4).attr('text-anchor', 'end');
+    // Card contents in desktop units, centered on the node origin, scaled as one unit on mobile.
+    const body = nenter.append('g').attr('class', 'card-body')
+      .attr('transform', `scale(${S}) translate(${-CARD.w / 2},0)`);
+    body.each(function (d) { renderCard(d3.select(this), d); });
 
     const nmerge = nenter.merge(nsel);
-    const photo = (d) => photoFor(d.data.name);
-    const textX = (d) => (photo(d) ? AVATAR_R + 8 : 16);
-    nmerge.attr('class', (d) => 'node' + (hl.has(d.data.id) ? ' hl' : ''));
-    nmerge.select('image.avatar')
-      .attr('href', (d) => photo(d))
-      .style('display', (d) => (photo(d) ? null : 'none'));
-    // Photo nodes: the circle becomes a thin accent ring around the avatar (no generation dot).
-    nmerge.select('circle')
-      .attr('r', (d) => (photo(d) ? AVATAR_R : ((d.children || d._children) ? 9 : 6)))
-      .style('fill', (d) => (photo(d) ? 'none' : genColor(d.data.generation)))
-      .style('stroke', (d) => (photo(d) ? 'var(--accent)' : null))
-      .attr('class', (d) => (d._children && !photo(d) ? 'collapsed' : null))
-      .attr('stroke-width', (d) => (photo(d) ? 2 : (d._children ? 2 : 0)));
-    nmerge.select('text.name').attr('x', textX).attr('y', (d) => (d.data.spouse ? -2 : 5)).text((d) => d.data.name);
-    nmerge.select('text.spouse').attr('x', textX).attr('y', 14).text((d) => (d.data.spouse ? `& ${d.data.spouse}` : ''));
-    nmerge.select('text.count').attr('x', (d) => (photo(d) ? -AVATAR_R - 6 : -14))
-      .text((d) => (d._children ? `+${d._children.length}` : ''));
+    nmerge.attr('class', (d) => 'node' + (hl.has(d.data.id) ? ' hl' : '') + (d._children ? ' collapsed' : ''));
+    nmerge.select('g.count').style('display', (d) => (d._children ? null : 'none'))
+      .select('text').text((d) => (d._children ? `+${d._children.length}` : ''));
     nmerge.transition().duration(D).ease(E).delay(delay)
-      .attr('opacity', 1).attr('transform', (d) => `translate(${d.y},${d.x})`);
+      .attr('opacity', 1).attr('transform', (d) => `translate(${d.x},${d.y})`);
 
     // Remember positions for the next transition, and keep panning inside the content bounds.
     nodes.forEach((n) => { n.x0 = n.x; n.y0 = n.y; });
     prevIdsRef.current = ids;
-    if (zoomRef.current) {
-      const pad = 300;
-      zoomRef.current.translateExtent([
-        [d3.min(nodes, (n) => n.y) - pad, d3.min(nodes, (n) => n.x) - pad],
-        [d3.max(nodes, (n) => n.y) + DY + pad, d3.max(nodes, (n) => n.x) + pad],
-      ]);
-    }
+    applyBoundsRef.current();
     setTreeState(deriveState());
   };
   drawRef.current = draw;
@@ -279,7 +385,7 @@ export default function TreeView({ people }) {
     setQuery('');
     draw(); // runs layout synchronously, so n.x / n.y are current
     const { clientWidth: w, clientHeight: h } = svgRef.current;
-    animateTo(d3.zoomIdentity.translate(w / 2 - n.y, h / 2 - n.x).scale(1));
+    animateTo(d3.zoomIdentity.translate(w / 2 - n.x, h / 2 - (n.y + cardH / 2)).scale(1));
   };
 
   if (!root) return <p className="page muted">No family data yet.</p>;
@@ -341,14 +447,71 @@ export default function TreeView({ people }) {
         {legendOpen && (
           <ul>
             {generations.map((g) => (
-              <li key={g}><span className="dot" style={{ background: genColor(g) }} />{genLabel(g)}</li>
+              <li key={g}><span className="swatch" style={{ background: genColor(g) }} />{genLabel(g)}</li>
             ))}
+            <li className="legend-note"><span className="badge-sample" aria-hidden="true">1</span>Badge number = birth order (1 = eldest), not a color key</li>
           </ul>
         )}
       </div>
       <div className="tree-hint">Drag to pan · pinch to zoom · tap a person to expand/collapse</div>
     </div>
   );
+}
+
+// Draw one person card (static content: name, spouse, badge) into `body`, in CARD units.
+// Runs once when the node enters; only the collapsed "+N" pill and highlight change later.
+function renderCard(body, d) {
+  const g = d.data.generation;
+  const photo = photoFor(d.data.name);
+  const cx = CARD.w / 2;
+  const maxTextW = CARD.w - CARD.padX * 2;
+
+  body.append('rect').attr('class', 'card')
+    .attr('width', CARD.w).attr('height', CARD.h).attr('rx', CARD.rx)
+    .style('fill', genColor(g));
+
+  if (photo) {
+    body.append('image').attr('class', 'avatar')
+      .attr('x', cx - CARD.photoR).attr('y', CARD.badgeCy - CARD.photoR)
+      .attr('width', CARD.photoR * 2).attr('height', CARD.photoR * 2)
+      .attr('preserveAspectRatio', 'xMidYMid slice').attr('clip-path', 'url(#avatar-clip)')
+      .attr('href', photo);
+    body.append('circle').attr('class', 'avatar-ring').attr('cx', cx).attr('cy', CARD.badgeCy).attr('r', CARD.photoR);
+  } else {
+    body.append('circle').attr('class', 'badge').attr('cx', cx).attr('cy', CARD.badgeCy).attr('r', CARD.badgeR);
+    body.append('text').attr('class', 'badge-num').attr('x', cx).attr('y', CARD.badgeCy + 3.5)
+      .style('fill', genBadge(g)).text(d.data.birthOrder ?? '');
+  }
+
+  // Text block (wrapped name + optional spouse line), vertically centered in the area under the badge.
+  const lines = wrapLines(d.data.name, NAME_MAX_CHARS, NAME_MAX_LINES);
+  const spouse = d.data.spouse ? truncate(`& ${d.data.spouse.replace(/\s+/g, ' ').trim()}`, SPOUSE_MAX_CHARS) : '';
+  const blockH = lines.length * CARD.nameLH + (spouse ? CARD.spouseGap + CARD.spouseLH : 0);
+  const top = CARD.textTop + (CARD.textBottom - CARD.textTop - blockH) / 2;
+
+  const name = body.append('text').attr('class', 'name').style('fill', genOn(g));
+  lines.forEach((l, i) => {
+    name.append('tspan').attr('x', cx).attr('y', top + i * CARD.nameLH + CARD.nameAscent).text(l);
+  });
+  if (spouse) {
+    body.append('text').attr('class', 'spouse').style('fill', genOn(g))
+      .attr('x', cx).attr('y', top + lines.length * CARD.nameLH + CARD.spouseGap + CARD.spouseAscent)
+      .text(spouse);
+  }
+  // Safety net: char limits keep text inside the card for real names, but if an unusually wide line
+  // still measures past the inset (font fallback, all-caps W/M runs), squeeze it rather than spill.
+  body.selectAll('tspan, text.spouse').each(function () {
+    try {
+      if (this.getComputedTextLength() > maxTextW) {
+        d3.select(this).attr('textLength', maxTextW).attr('lengthAdjust', 'spacingAndGlyphs');
+      }
+    } catch { /* not measurable yet (detached); char limits still apply */ }
+  });
+
+  // "+N" collapsed-children pill, top-right corner (shown/hidden on every draw).
+  const count = body.append('g').attr('class', 'count').attr('transform', `translate(${CARD.w - 22},${CARD.badgeCy})`);
+  count.append('rect').attr('x', -15).attr('y', -9).attr('width', 30).attr('height', 18).attr('rx', 9);
+  count.append('text').attr('y', 3.5);
 }
 
 // Collect nodes hidden inside collapsed branches so search can find them.
