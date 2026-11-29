@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Archivo_Black, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import Nav from '@/components/Nav';
+
+// Display + body fonts from Google Fonts (self-hosted by next/font), exposed as CSS variables
+// consumed by --font-display / --font-body in globals.css.
+const archivoBlack = Archivo_Black({ weight: '400', subsets: ['latin'], display: 'swap', variable: '--font-archivo-black' });
+const spaceGrotesk = Space_Grotesk({ weight: ['500', '600', '700'], subsets: ['latin'], display: 'swap', variable: '--font-space-grotesk' });
 
 // Read a color primitive from globals.css so the theme color has a single source of truth.
 function cssToken(name, fallback) {
@@ -27,13 +33,13 @@ export const metadata = {
   },
 };
 
-// --bg is --forest-950
-const THEME_COLOR = cssToken('--forest-950', '#0e1020');
+// --bg is --cream-200
+const THEME_COLOR = cssToken('--cream-200', '#F5F0E2');
 export const viewport = { width: 'device-width', initialScale: 1, themeColor: THEME_COLOR };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${archivoBlack.variable} ${spaceGrotesk.variable}`}>
       <body>
         <main>{children}</main>
         <Nav />

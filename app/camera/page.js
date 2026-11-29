@@ -44,7 +44,7 @@ export default function Camera() {
       <input ref={inputRef} type="file" accept="image/*" capture="environment" onChange={pick} hidden />
       {!file ? (
         <>
-          <button className="btn" style={{ fontSize: 20, padding: '24px 36px' }} onClick={() => inputRef.current.click()}>
+          <button className="btn primary" style={{ fontSize: 20, padding: '24px 36px' }} onClick={() => inputRef.current.click()}>
             <CameraIcon size={26} aria-hidden="true" /> Open camera
           </button>
           {msg && <p role="status">{msg}</p>}
@@ -55,7 +55,7 @@ export default function Camera() {
           <img src={preview} alt="Preview of your photo" className="preview" />
           <div className="row">
             <button className="btn secondary" disabled={busy} onClick={reset}><X size={20} aria-hidden="true" /> Retake</button>
-            <button className="btn" disabled={busy} onClick={upload}><Check size={20} aria-hidden="true" /> {busy ? 'Uploading…' : 'Upload'}</button>
+            <button className="btn primary" disabled={busy} onClick={upload}><Check size={20} aria-hidden="true" /> {busy ? 'Uploading…' : 'Upload'}</button>
           </div>
         </>
       )}

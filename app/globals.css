@@ -1,210 +1,239 @@
 /* ============================================================
-   Design tokens. Palette sampled from the family logo:
-   blue #2c4892, gold #eae70c, green #57b942, mauve #a285a4, white #ffffff.
-   Dark theme is the base; logo colors are accents against it.
-   Components must use only the semantic tokens (second block).
-   Contrast (WCAG 2.x, measured vs --bg / --surface):
-   text 18.9/17.1, muted 5.8/5.2, link 8.0/7.2, accent 5.7/5.2,
-   highlight 14.3/13.0, green 7.6/6.9, danger 9.4/8.5,
-   on-accent/accent 5.7, border-strong/surface 3.0.
-   Raw logo blue (#2c4892) is only 2.2:1 on --bg, so it is used for
-   borders only; text/accents use lighter tints of the same hue.
+   Neo-brutalist theme: cream backdrop, 2px solid black borders,
+   hard offset shadows (no blur), electric yellow accent.
+   Components use the semantic tokens (second block) only.
+   Contrast (WCAG 2.x, measured):
+     ink on bg 17.4, surface 19.5, yellow 18.2, yellow-soft 19.0, danger 5.6
+     ink on gen colors: pink 6.2, blue 7.6, lime 16.0, orange 7.6, purple 4.8, white 19.8
+     ink-muted on bg 8.6 / surface 9.6; ink-soft on surface 12.4
+     error text on bg 6.4 / surface 7.2; white on ink 19.8 (+N badge only)
    ============================================================ */
 :root {
   /* primitives */
-  --forest-950: #0e1020;   /* dark blue-black (bg) */
-  --forest-900: #161a30;   /* surface */
-  --forest-800: #20264a;   /* surface-2 */
-  --forest-700: #2c4892;   /* logo blue (border) */
-  --forest-500: #4a63ad;   /* logo blue, lightened (border-strong, 3:1 UI) */
-  --forest-400: #6f8bdc;   /* logo blue, lightened (accent) */
-  --forest-ink: #0e1020;
-  --cream-100: #ffffff;    /* logo white */
-  --cream-300: #d6dbec;
-  --sage-300: #a285a4;     /* logo mauve (muted) */
-  --blue-300: #8fa6ee;     /* logo blue, lightened more (links) */
-  --gold-400: #eae70c;     /* logo gold */
-  --green-400: #57b942;    /* logo green */
-  --teal-300: #5fcfc0;     /* blue-green midpoint, fills the hue gap for gen 7 */
-  --coral-300: #eba3b8;    /* mauve pushed toward pink for errors */
+  --cream-200: #F5F0E2;    /* page backdrop (also read by app/layout.js for theme-color) */
+  --cream-50: #FFFDF7;     /* card / panel / table fill */
+  --black-950: #0a0a0a;
+  --gray-800: #333333;
+  --gray-700: #444444;
+  --white: #FFFFFF;
+  --yellow-400: #F7FF2A;   /* electric yellow */
+  --yellow-100: #FCFFB8;   /* hover tint */
+  --pink-400: #FF3DAD;
+  --blue-400: #3DA5FF;
+  --lime-400: #A6FF3D;
+  --orange-400: #FF7A3D;
+  --purple-400: #B53DFF;
+  --red-400: #FF3B3B;      /* destructive fill */
+  --red-800: #B00020;      /* error text */
 
-  /* generation colors (tree person cards + legend), index 1..7 */
-  --gen-1: var(--gold-400);
-  --gen-2: var(--blue-300);
-  --gen-3: var(--green-400);
-  --gen-4: var(--sage-300);
-  --gen-5: var(--cream-100);
-  --gen-6: var(--coral-300);
-  --gen-7: var(--teal-300);
-
-  /* Tree person cards: --gen-N fill at --node-card-opacity over --bg.
-     0.78 (not the prototype's 0.68) is the lowest opacity where one ink per card passes 4.5:1.
-     Card text (--gen-N-on) vs the composited card color:
-       ink: gen1 8.9, gen2 5.3, gen3 5.0, gen5 11.6, gen6 6.1, gen7 6.5; white on gen4 4.8
-       (mauve is mid-luminance: ink only reaches 4.0 there).
-     Badge number (--gen-N-badge) on the white badge: each generation's own hue darkened
-     toward --forest-ink until >=4.6:1 (raw --gen-N on white is 1.0-3.3, unreadable). */
-  --node-card-opacity: 0.78;
-  --node-card-stroke: rgba(255, 255, 255, 0.45); /* 4.5:1 edge vs --bg */
-  --node-badge: var(--cream-100);
-  --gen-1-on: var(--forest-ink);  --gen-1-badge: #787716;
-  --gen-2-on: var(--forest-ink);  --gen-2-badge: #6373a8;
-  --gen-3-on: var(--forest-ink);  --gen-3-badge: #408337;
-  --gen-4-on: var(--cream-100);   --gen-4-badge: #836c88;
-  --gen-5-on: var(--forest-ink);  --gen-5-badge: #73747e;
-  --gen-6-on: var(--forest-ink);  --gen-6-badge: #93687b;
-  --gen-7-on: var(--forest-ink);  --gen-7-badge: #3d7f7d;
+  /* generation colors (tree accent bar + badge + legend), index 1..7; all read with black text */
+  --gen-1: var(--yellow-400);
+  --gen-2: var(--pink-400);
+  --gen-3: var(--blue-400);
+  --gen-4: var(--lime-400);
+  --gen-5: var(--orange-400);
+  --gen-6: var(--purple-400);
+  --gen-7: var(--white);
 
   /* semantic tokens */
-  --bg: var(--forest-950);
-  --surface: var(--forest-900);
-  --surface-2: var(--forest-800);
-  --border: var(--forest-700);
-  --border-strong: var(--forest-500);
-  --text: var(--cream-100);
-  --text-spouse: var(--cream-300);
-  --muted: var(--sage-300);
-  --accent: var(--forest-400);
-  --on-accent: var(--forest-ink);
-  --link: var(--blue-300);
-  --highlight: var(--gold-400);
-  --danger: var(--coral-300);
-  --on-danger: var(--forest-ink);
-  --scrim: rgba(8, 9, 20, 0.94);
+  --bg: var(--cream-200);
+  --surface: var(--cream-50);
+  --ink: var(--black-950);
+  --ink-soft: var(--gray-800);   /* secondary lines (spouse) */
+  --ink-muted: var(--gray-700);  /* hints, meta text */
+  --border: var(--black-950);
+  --yellow: var(--yellow-400);   /* primary CTA, root gen, active/selected */
+  --yellow-soft: var(--yellow-100);
+  --danger: var(--red-400);
+  --error-text: var(--red-800);
+  --on-inverse: var(--white);    /* text on solid-black elements */
+  --shadow-color: #000;
+  --scrim: rgba(245, 240, 226, 0.97);
 
-  /* shape + type */
-  --radius: 12px;
-  --radius-sm: 8px;
+  /* shape */
+  --bw: 2px;
+  --shadow-offset: 4px;
+  --shadow: var(--shadow-offset) var(--shadow-offset) 0 var(--shadow-color);
+  --shadow-pressed: 2px 2px 0 var(--shadow-color);
+  --radius: 6px;
   --space: 16px;
-  /* motion: keep in step with MOTION in components/TreeView.js */
+  --press: 80ms ease;
+  /* motion for tree/zoom: keep in step with MOTION in components/TreeView.js */
   --motion: 300ms cubic-bezier(0.215, 0.61, 0.355, 1);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color-scheme: dark;
+
+  /* type (font families injected by next/font in app/layout.js) */
+  --font-display: var(--font-archivo-black), 'Arial Black', sans-serif;
+  --font-body: var(--font-space-grotesk), system-ui, sans-serif;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font);
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body);
   line-height: 1.45; -webkit-tap-highlight-color: transparent; }
-a { color: var(--link); }
-main { min-height: 100dvh; padding-bottom: 72px; }
-h1 { font-size: 22px; margin: 0 0 var(--space); }
-h2 { font-size: 18px; margin: 28px 0 12px; }
-.muted { color: var(--muted); }
-.error { color: var(--danger); }
-:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+a { color: var(--ink); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+main { min-height: 100dvh; padding-bottom: 80px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; text-transform: uppercase;
+  letter-spacing: 0.01em; line-height: 1.1; }
+h1 { font-size: 28px; margin: 0 0 var(--space); }
+h2 { font-size: 20px; margin: 32px 0 14px; }
+.muted { color: var(--ink-muted); }
+.error { color: var(--error-text); font-weight: 700; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 /* nav */
 .nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--surface);
-  border-top: 1px solid var(--border); z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
+  border-top: var(--bw) solid var(--border); z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
 .nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 10px 8px 12px; color: var(--muted); text-decoration: none; font-size: 12px; min-height: 56px; }
-.nav a.active { color: var(--text); box-shadow: inset 0 3px 0 var(--highlight); }
-.nav a.active svg { color: var(--accent); }
+  padding: 10px 8px 12px; color: var(--ink); text-decoration: none; font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.04em; min-height: 56px; }
+.nav a + a { border-left: var(--bw) solid var(--border); }
+.nav a.active { background: var(--yellow); }
+.nav a:focus-visible { outline-offset: -5px; }
 
-/* buttons, inputs, cards */
+/* buttons: hard shadow, push toward the shadow on hover/press */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  background: var(--accent); color: var(--on-accent); border: 1px solid transparent;
-  border-radius: var(--radius); padding: 12px 18px; font: inherit; font-size: 16px; font-weight: 600;
-  cursor: pointer; min-height: 48px; text-decoration: none; }
-.btn.secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); font-weight: 500; }
-/* active / pressed state (e.g. tree toolbar mode) */
-.btn.secondary[aria-pressed="true"] { background: var(--highlight); color: var(--on-accent); border-color: transparent; font-weight: 600; }
-.btn.danger { background: var(--danger); color: var(--on-danger); }
-.btn.small { padding: 8px 12px; min-height: 40px; font-size: 14px; }
-.btn:disabled { opacity: .5; cursor: default; }
-.btn { transition: background-color var(--motion), color var(--motion), border-color var(--motion); }
+  background: var(--surface); color: var(--ink); border: var(--bw) solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 11px 18px; font: inherit; font-size: 15px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.03em; line-height: 1.1; cursor: pointer; min-height: 48px; text-decoration: none;
+  transition: transform var(--press), box-shadow var(--press), background-color var(--press); }
+.btn.primary { background: var(--yellow); }
+.btn.danger { background: var(--danger); }
+.btn.small { padding: 7px 12px; min-height: 40px; font-size: 13px; }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { transform: translate(2px, 2px); box-shadow: var(--shadow-pressed); }
+}
+.btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: var(--shadow-pressed); }
+/* toggled-on state (tree toolbar mode): yellow and held all the way down */
+.btn[aria-pressed="true"], .btn[aria-pressed="true"]:hover, .btn[aria-pressed="true"]:active {
+  background: var(--yellow); transform: translate(var(--shadow-offset), var(--shadow-offset)); box-shadow: none; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-input, select { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
-  border-radius: var(--radius); padding: 12px; font: inherit; font-size: 16px; width: 100%; }
-input::placeholder { color: var(--muted); }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 14px; margin-bottom: 12px; }
-.notice { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--highlight);
-  padding: 12px; border-radius: var(--radius); font-size: 14px; margin-bottom: var(--space); }
+
+/* inputs */
+input, select, textarea { background: var(--surface); color: var(--ink); border: var(--bw) solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 11px 12px; font: inherit; font-size: 16px;
+  font-weight: 500; text-transform: none; letter-spacing: normal; width: 100%; min-height: 48px; }
+input::placeholder { color: var(--ink-muted); }
+input:focus, select:focus, textarea:focus { background: var(--yellow-soft); }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* panels */
+.card { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 14px; margin-bottom: 16px; }
+.card-title { font-family: var(--font-display); text-transform: uppercase; font-size: 16px; line-height: 1.2;
+  overflow-wrap: anywhere; }
+.notice { background: var(--yellow); border: var(--bw) solid var(--border); box-shadow: var(--shadow);
+  padding: 12px 14px; border-radius: var(--radius); font-size: 14px; margin-bottom: var(--space); }
 .notice ul { margin: 6px 0 0; padding-left: 20px; }
 
 /* layout helpers */
-.page { padding: 20px var(--space); max-width: 1000px; margin: 0 auto; }
-.center { display: flex; flex-direction: column; align-items: center; gap: var(--space); text-align: center; padding-top: 40px; }
+.page { padding: 24px var(--space); max-width: 1000px; margin: 0 auto; }
+.center { display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; padding-top: 40px; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; }
-.stack { display: flex; flex-direction: column; gap: 10px; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
 .between { justify-content: space-between; align-items: center; }
 
 /* gallery / camera */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
-.grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); display: block;
-  background: var(--surface); cursor: pointer; }
-.preview { max-width: 100%; max-height: 60dvh; border-radius: var(--radius); }
-.lightbox { position: fixed; inset: 0; background: var(--scrim); z-index: 50; display: flex; align-items: center; justify-content: center; }
-.lightbox img { max-width: 100%; max-height: 100%; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px;
+  padding: 0 var(--shadow-offset) var(--shadow-offset) 0; }
+.grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); display: block;
+  border: var(--bw) solid var(--border); box-shadow: var(--shadow); background: var(--surface); cursor: pointer; }
+.preview { max-width: 100%; max-height: 60dvh; border-radius: var(--radius);
+  border: var(--bw) solid var(--border); box-shadow: var(--shadow); }
+.lightbox { position: fixed; inset: 0; background: var(--scrim); z-index: 50; display: flex;
+  align-items: center; justify-content: center; padding: var(--space); }
+.lightbox img { max-width: calc(100% - var(--shadow-offset)); max-height: calc(100% - var(--shadow-offset));
+  border: var(--bw) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .mod-item { position: relative; }
-.mod-item button { position: absolute; top: 4px; right: 4px; min-width: 40px; padding: 8px; }
+.mod-item button { position: absolute; top: 6px; right: 6px; min-width: 40px; padding: 8px; }
 
 /* tree */
-.tree-wrap { position: fixed; inset: 0 0 56px 0; }
-.tree-wrap svg.tree-svg { width: 100%; height: 100%; touch-action: none; display: block; }
-.tree-search { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 5; max-width: 560px; }
-.tree-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tree-toolbar input { flex: 1 1 160px; width: auto; min-width: 0; }
-.tree-buttons { display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; scrollbar-width: none; }
+.tree-wrap { position: fixed; inset: 0 0 58px 0; background: var(--bg); }
+.tree-wrap svg.tree-svg { width: 100%; height: 100%; touch-action: none; display: block; cursor: grab; }
+.tree-wrap svg.tree-svg:active { cursor: grabbing; }
+.tree-search { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 5; max-width: 640px; }
+.tree-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tree-toolbar input { flex: 1 1 180px; width: auto; min-width: 0; min-height: 40px; padding: 8px 12px; font-size: 15px; }
+/* scroller pads right/bottom by the shadow offset so the hard shadows aren't clipped */
+.tree-buttons { display: flex; gap: 10px; overflow-x: auto; max-width: 100%;
+  padding: 0 var(--shadow-offset) var(--shadow-offset) 0; scrollbar-width: none; }
 .tree-buttons::-webkit-scrollbar { display: none; }
 .tree-buttons .btn { white-space: nowrap; flex: 0 0 auto; }
 .tree-menu-btn { display: none; }
 @media (max-width: 799px) {
   .tree-toolbar { flex-wrap: nowrap; position: relative; }
   .tree-toolbar input { flex: 1 1 auto; }
-  .tree-menu-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 44px; height: 44px; padding: 0; }
-  .tree-buttons { display: none; position: absolute; top: calc(100% + 4px); right: 0; z-index: 6; flex-direction: column;
-    gap: 4px; padding: 6px; min-width: 190px; max-width: none; overflow: visible;
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+  .tree-menu-btn { display: inline-flex; flex: 0 0 auto; width: 44px; height: 44px; padding: 0; }
+  .tree-buttons { display: none; position: absolute; top: calc(100% + 10px); right: 0; z-index: 6; flex-direction: column;
+    gap: 10px; padding: 10px 14px 14px 10px; min-width: 220px; max-width: none; overflow: visible;
+    background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
   .tree-buttons.open { display: flex; }
   .tree-buttons .btn { justify-content: flex-start; width: 100%; }
 }
-.tree-results { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  margin-top: 4px; max-height: 40dvh; overflow: auto; }
+.tree-results { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); margin-top: 10px; max-height: 40dvh; overflow: auto; }
 .tree-results button { display: block; width: 100%; text-align: left; background: none; border: 0;
-  border-bottom: 1px solid var(--border); color: var(--text); padding: 14px; font: inherit; font-size: 15px; }
-.tree-legend { position: absolute; right: 10px; bottom: 30px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.tree-legend ul { list-style: none; margin: 0; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
-.tree-legend li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-.tree-legend .swatch { width: 14px; height: 10px; border-radius: 3px; display: inline-block; flex: 0 0 auto;
-  opacity: var(--node-card-opacity); box-shadow: inset 0 0 0 1px var(--node-card-stroke); }
-.tree-legend .legend-note { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--text-spouse); max-width: 200px; }
-.tree-legend .badge-sample { width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto; display: inline-flex;
-  align-items: center; justify-content: center; background: var(--node-badge); color: var(--gen-2-badge);
-  font-size: 9px; font-weight: 800; }
-.tree-hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); pointer-events: none; }
-/* person cards (geometry in CARD, components/TreeView.js; sizes here are in card units) */
+  border-bottom: var(--bw) solid var(--border); color: var(--ink); padding: 12px 14px; font: inherit;
+  font-size: 15px; font-weight: 600; cursor: pointer; }
+.tree-results button:last-child { border-bottom: 0; }
+.tree-results button:hover, .tree-results button:focus-visible { background: var(--yellow); outline: none; }
+.tree-results .muted { font-weight: 500; }
+.tree-legend { position: absolute; right: 12px; bottom: 34px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.tree-legend ul { list-style: none; margin: 0; padding: 10px 14px; background: var(--surface); border: var(--bw) solid var(--border);
+  border-radius: var(--radius); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  box-shadow: var(--shadow); }
+.tree-legend li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.tree-legend .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: 0 0 auto;
+  border: var(--bw) solid var(--border); }
+.tree-legend .legend-note { margin-top: 6px; padding-top: 8px; border-top: var(--bw) solid var(--border);
+  max-width: 210px; text-transform: none; font-weight: 500; letter-spacing: 0; }
+.tree-legend .badge-sample { width: 18px; height: 18px; border-radius: 50%; flex: 0 0 auto; display: inline-flex;
+  align-items: center; justify-content: center; background: var(--gen-2); border: var(--bw) solid var(--border);
+  color: var(--ink); font-size: 10px; font-weight: 700; }
+.tree-hint { position: absolute; bottom: 8px; left: 12px; text-align: left; font-size: 11px; font-weight: 700;
+  color: var(--ink); background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius);
+  padding: 3px 10px; pointer-events: none; max-width: calc(100% - 24px); }/* person cards (geometry in CARD, components/TreeView.js; sizes here are in card units) */
 .node { cursor: pointer; }
-.node rect.card { fill-opacity: var(--node-card-opacity); stroke: var(--node-card-stroke); stroke-width: 1.3px; }
-.node text { text-anchor: middle; pointer-events: none; }
-.node text.name { font-size: 13px; font-weight: 700; }
-.node text.spouse { font-size: 11px; font-weight: 600; }
-.node circle.badge { fill: var(--node-badge); }
-.node circle.avatar-ring { fill: none; stroke: var(--node-badge); stroke-width: 2px; }
-.node text.badge-num { font-size: 11px; font-weight: 800; }
-.node g.count rect { fill: var(--surface-2); stroke: var(--node-card-stroke); }
-.node g.count text { fill: var(--text); font-size: 11px; font-weight: 700; }
-.node.collapsed rect.card { stroke: var(--text); }
-.node.hl rect.card { stroke: var(--highlight); stroke-width: 3px; }
-.link { fill: none; stroke: var(--border-strong); stroke-width: 1.5px; }
-.link.hl { stroke: var(--highlight); stroke-width: 2.5px; }
+.node rect.card-shadow { fill: var(--shadow-color); }
+.node rect.card { fill: var(--surface); }
+.node rect.card-outline { fill: none; stroke: var(--border); stroke-width: 2px; }
+.node rect.accent { stroke: var(--border); stroke-width: 1px; }
+.node text { text-anchor: middle; pointer-events: none; fill: var(--ink); }
+/* names are uppercased in JS (canvas measuring can't see text-transform) */
+.node text.name { font-family: var(--font-display); font-size: 10px; font-weight: 400; }
+.node text.spouse { font-family: var(--font-body); font-size: 8.6px; font-weight: 600; fill: var(--ink-soft); }
+.node circle.badge { stroke: var(--border); stroke-width: 2px; }
+.node circle.avatar-ring { fill: none; stroke: var(--border); stroke-width: 2px; }
+.node text.badge-num { font-family: var(--font-body); font-size: 10px; font-weight: 700; }
+.node g.count rect { fill: var(--ink); stroke: var(--border); stroke-width: 2px; }
+.node g.count text { fill: var(--on-inverse); font-family: var(--font-body); font-size: 11px; font-weight: 700; }
+.node.hl rect.card { fill: var(--yellow); }
+.node.hl rect.card-outline { stroke-width: 3px; }
+.link { fill: none; stroke: var(--border); stroke-width: 2px; }
+.link.hl { stroke-width: 4.5px; }
 
 /* admin */
-.table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.table-scroll { overflow-x: auto; border: var(--bw) solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); background: var(--surface); margin-bottom: 4px; }
 .admin-table { width: 100%; border-collapse: collapse; min-width: 640px; }
-.admin-table th, .admin-table td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.admin-table th { color: var(--muted); font-weight: 500; background: var(--surface); padding: 8px 10px; }
-.admin-table tbody tr:nth-child(even) { background: var(--surface); }
-.admin-table tbody tr:hover { background: var(--surface-2); }
+.admin-table th, .admin-table td { text-align: left; padding: 8px 10px; vertical-align: middle;
+  border-bottom: var(--bw) solid var(--border); border-right: var(--bw) solid var(--border); }
+.admin-table th:last-child, .admin-table td:last-child { border-right: 0; }
+.admin-table th { background: var(--bg); font-family: var(--font-display); font-weight: 400; font-size: 13px;
+  text-transform: uppercase; letter-spacing: 0.03em; padding: 10px; }
+.admin-table tbody tr:hover { background: var(--yellow-soft); }
 .admin-table tbody tr:last-child td { border-bottom: 0; }
-.admin-table .actions-cell { white-space: nowrap; width: 1%; }
-.actions { gap: 6px; flex-wrap: nowrap; }
-.admin-table .btn.small { min-height: 32px; padding: 4px 10px; }
+/* right/bottom padding leaves room for the action buttons' hard shadows */
+.admin-table .actions-cell { white-space: nowrap; width: 1%; padding: 8px 14px 12px 10px; }
+.actions { gap: 10px; flex-wrap: nowrap; }
+.admin-table .btn.small { min-height: 34px; padding: 4px 10px; }
 .th-sort { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0;
-  color: inherit; font: inherit; cursor: pointer; }
-.th-sort:hover { color: var(--text); }
-.pager { margin: 12px 0; gap: 8px; }
+  color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.th-sort:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.pager { margin: 16px 0; gap: 10px; }
+.pager .muted { font-weight: 600; }
+.form-actions { padding-top: 4px; }
 @media (min-width: 800px) { .cards-only { display: none; } }
 @media (max-width: 799px) { .table-only { display: none; } }
