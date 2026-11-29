@@ -24,7 +24,7 @@ export default function Login() {
       <h1>Admin sign in</h1>
       <input type="email" placeholder="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       <input type="password" placeholder="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      <button className="btn" disabled={busy}><LogIn size={20} aria-hidden="true" /> {busy ? 'Signing in…' : 'Sign in'}</button>
+      <button className="btn primary" disabled={busy}><LogIn size={20} aria-hidden="true" /> {busy ? 'Signing in…' : 'Sign in'}</button>
       {error && <p className="error">{error}</p>}
     </form>
   );

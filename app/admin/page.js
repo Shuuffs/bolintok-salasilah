@@ -136,26 +136,34 @@ export default function Admin() {
       <h2>People ({people.length})</h2>
       <div className="row" style={{ marginBottom: 12 }}>
         <input style={{ flex: 1, minWidth: 200, width: 'auto' }} placeholder="Filter by name…" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }} />
-        <button className="btn" onClick={() => setEditing({ id: null, name: '', spouse: '', parent_id: '', generation: 0 })}>
+        <button className="btn primary" onClick={() => setEditing({ id: null, name: '', spouse: '', parent_id: '', generation: 0 })}>
           <Plus size={20} aria-hidden="true" />Add person
         </button>
       </div>
 
       {editing && (
         <form className="card stack" onSubmit={save}>
-          <strong>{editing.id ? 'Edit person' : 'New person'}</strong>
-          <input placeholder="Name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-          <input placeholder="Spouse (free text)" value={editing.spouse || ''} onChange={(e) => setEditing({ ...editing, spouse: e.target.value })} />
-          <select aria-label="Parent" value={editing.parent_id || ''} onChange={(e) => {
-            const parent = people.find((p) => p.id === e.target.value);
-            setEditing({ ...editing, parent_id: e.target.value, generation: parent ? parent.generation + 1 : 0 });
-          }}>
-            <option value="">No parent (root)</option>
-            {people.filter((p) => p.id !== editing.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <input type="number" min="0" aria-label="Generation" placeholder="Generation" value={editing.generation} onChange={(e) => setEditing({ ...editing, generation: e.target.value })} />
-          <div className="row">
-            <button className="btn">Save</button>
+          <h3 className="card-title" style={{ margin: 0 }}>{editing.id ? 'Edit person' : 'New person'}</h3>
+          <label className="field">Name
+            <input placeholder="Name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          </label>
+          <label className="field">Spouse
+            <input placeholder="Spouse (free text)" value={editing.spouse || ''} onChange={(e) => setEditing({ ...editing, spouse: e.target.value })} />
+          </label>
+          <label className="field">Parent
+            <select value={editing.parent_id || ''} onChange={(e) => {
+              const parent = people.find((p) => p.id === e.target.value);
+              setEditing({ ...editing, parent_id: e.target.value, generation: parent ? parent.generation + 1 : 0 });
+            }}>
+              <option value="">No parent (root)</option>
+              {people.filter((p) => p.id !== editing.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label className="field">Generation
+            <input type="number" min="0" placeholder="Generation" value={editing.generation} onChange={(e) => setEditing({ ...editing, generation: e.target.value })} />
+          </label>
+          <div className="row form-actions">
+            <button className="btn primary">Save</button>
             <button type="button" className="btn secondary" onClick={() => setEditing(null)}>Cancel</button>
           </div>
         </form>
@@ -188,8 +196,8 @@ export default function Admin() {
       <div className="cards-only">
         {shown.map((p) => (
           <div className="card" key={p.id}>
-            <strong>{p.name}</strong>
-            {p.spouse && <div style={{ color: 'var(--text-spouse)' }}>&amp; {p.spouse}</div>}
+            <div className="card-title">{p.name}</div>
+            {p.spouse && <div style={{ color: 'var(--ink-soft)', overflowWrap: 'anywhere' }}>&amp; {p.spouse}</div>}
             <div className="muted">Gen {p.generation} · Parent: {nameById.get(p.parent_id) || '—'}</div>
             <div style={{ marginTop: 8 }}>{actions(p)}</div>
           </div>
